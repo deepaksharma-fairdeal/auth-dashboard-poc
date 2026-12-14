@@ -1,4 +1,4 @@
-/** POST { env, contact } → api-main /api/auth/admin/otp/send (the DMS login code on WhatsApp/SMS). */
+/** POST { env, contact } → api-main /api/auth/admin/otp/send (the DMS login code, on WhatsApp and SMS). */
 import { apiMain, errorResponse } from "@/lib/api-main";
 import { isEnvName } from "@/lib/envs";
 import { fingerprint, setEnv } from "@/lib/session";

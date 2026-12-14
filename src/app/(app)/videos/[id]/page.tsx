@@ -1,10 +1,12 @@
 "use client";
 
+import { ArrowLeft, Check, CloudUpload, Cpu, Film, Play, ScanEye, Store, Timer, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useRef, type CSSProperties } from "react";
 import StoreMatches from "@/components/store-matches";
-import { STATUS_COLORS, timeAgo, useApi } from "@/lib/client";
+import { Alert, Empty, fmtSec, isWorking, Skeleton, StatusBadge } from "@/components/ui";
+import { timeAgo, useApi } from "@/lib/client";
 
 type Seen = { brand: string; name: string; packSize: string; confidence: number; firstSec: number };
 type Detail = {
@@ -13,7 +15,6 @@ type Detail = {
     status: string;
     error: string | null;
     durationSec: number;
-    products: number;
     createdAt?: string;
     updatedAt?: string;
     fileKey: string | null;
@@ -24,105 +25,171 @@ type Detail = {
 };
 
 const STEPS = [
-    { key: "uploading", label: "Uploaded to S3" },
-    { key: "processing", label: "Frames extracted (Lambda)" },
-    { key: "tagging", label: "Products tagged (Bedrock)" },
-    { key: "ready", label: "Ready in the feed" },
+    { key: "uploading", icon: CloudUpload, title: "Uploaded to S3", wait: "Waiting for the file to arrive" },
+    { key: "processing", icon: Film, title: "Frames extracted", wait: "Lambda is taking a frame a second" },
+    { key: "tagging", icon: Cpu, title: "Products tagged", wait: "The vision model is reading the frames" },
+    { key: "ready", icon: Store, title: "Live in the feed", wait: "" },
 ];
-const ORDER = ["uploading", "processing", "tagging", "ready"];
+const ORDER = STEPS.map(s => s.key);
 
-function stepState(stepKey: string, status: string): string {
+function stepState(key: string, status: string): "done" | "active" | "fail" | "" {
     if (status === "ready") return "done";
     const at = ORDER.indexOf(status === "failed" ? "tagging" : status);
-    const i = ORDER.indexOf(stepKey);
+    const i = ORDER.indexOf(key);
     if (i < at) return "done";
     if (i === at) return status === "failed" ? "fail" : "active";
     return "";
 }
 
+function Progress({ v }: { v: Detail }) {
+    return (
+        <div className="card">
+            <div className="card-head">
+                <h2>Pipeline</h2>
+                <span className="sub">updated {timeAgo(v.updatedAt)}</span>
+            </div>
+            <ol className="steps">
+                {STEPS.map(({ key, icon: Icon, title, wait }) => {
+                    const s = stepState(key, v.status);
+                    return (
+                        <li key={key} className={`step ${s}`}>
+                            <span className="mark">{s === "done" ? <Check size={16} strokeWidth={3} /> : s === "fail" ? <X size={16} strokeWidth={3} /> : <Icon size={15} />}</span>
+                            <div>
+                                <b>{title}</b>
+                                <span>{s === "active" ? wait : s === "fail" ? "Stopped here" : s === "done" ? "Done" : "Up next"}</span>
+                            </div>
+                        </li>
+                    );
+                })}
+            </ol>
+            {v.error && <Alert>{v.error}</Alert>}
+            {v.status === "uploading" && <Alert tone="info">S3 starts the frame extractor by itself. This page refreshes every few seconds.</Alert>}
+            {v.status === "tagging" && <Alert tone="info">Tagging needs the consumer running on this environment (APP_MODE=consumer).</Alert>}
+        </div>
+    );
+}
+
+function SeenList({ v, onSeek }: { v: Detail; onSeek: (sec: number) => void }) {
+    const finished = v.status === "ready" || v.status === "failed";
+    return (
+        <div className="card">
+            <div className="card-head">
+                <h2>Seen in the video</h2>
+                <span className="badge blue">{v.seen.length} products</span>
+            </div>
+            {v.seen.length === 0 ? (
+                <Empty icon={ScanEye} title={finished ? "Nothing recognised" : "Not tagged yet"}>
+                    {finished ? "The model found no products it was sure about." : "Products show up here once tagging finishes."}
+                </Empty>
+            ) : (
+                <div className="seen stagger">
+                    {v.seen.map((s, i) => (
+                        <button key={i} style={{ ["--i" as string]: i } as CSSProperties} onClick={() => onSeek(s.firstSec)} title="Jump to this moment">
+                            <span className="t"><Play size={11} fill="currentColor" /> {fmtSec(s.firstSec)}</span>
+                            <span className="n">
+                                <b>{s.name}</b>
+                                <span>{[s.brand, s.packSize].filter(Boolean).join(" · ") || "No brand read"}</span>
+                            </span>
+                            <span className="conf" style={{ ["--w" as string]: `${Math.round(s.confidence * 100)}%` } as CSSProperties}>
+                                {Math.round(s.confidence * 100)}%<i />
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function Facts({ v }: { v: Detail }) {
+    const t = v.timings ?? {};
+    return (
+        <div className="card">
+            <div className="card-head">
+                <h2>Details</h2>
+                <Timer size={17} className="muted" />
+            </div>
+            {t.totalMs != null && (
+                <div className="timing" style={{ marginBottom: 16 }}>
+                    <div><b>{(t.totalMs / 1000).toFixed(1)}s</b><span>tagging time</span></div>
+                    <div><b>{t.frames ?? "–"}</b><span>frames read</span></div>
+                    <div><b>{t.modelCalls ?? "–"}</b><span>model calls</span></div>
+                </div>
+            )}
+            <dl className="kv">
+                <dt>Video id</dt><dd>{v.id}</dd>
+                <dt>S3 key</dt><dd>{v.fileKey ?? "–"}</dd>
+                <dt>Length</dt><dd>{v.durationSec ? `${Math.round(v.durationSec)}s` : "–"}</dd>
+                <dt>Model</dt><dd>{v.model || "–"}</dd>
+                <dt>Uploaded</dt><dd>{timeAgo(v.createdAt)}</dd>
+            </dl>
+        </div>
+    );
+}
+
+function LoadingDetail() {
+    return (
+        <div className="grid-detail">
+            <Skeleton h={560} r={20} />
+            <div className="stack">
+                <div className="card"><Skeleton w="30%" h={16} /><Skeleton h={140} style={{ marginTop: 16 }} /></div>
+                <div className="card"><Skeleton w="40%" h={16} /><Skeleton h={90} style={{ marginTop: 16 }} /></div>
+            </div>
+        </div>
+    );
+}
+
 function VideoDetail() {
     const { id } = useParams<{ id: string }>();
-    const { data: v, error } = useApi<Detail>(`/api/videos/${id}`, d => d.status !== "ready" && d.status !== "failed");
-    const finished = v?.status === "ready" || v?.status === "failed";
+    const player = useRef<HTMLVideoElement>(null);
+    const { data: v, error } = useApi<Detail>(`/api/videos/${id}`, d => isWorking(d.status));
 
-    if (error && !v) return <div className="error">{error}</div>;
-    if (!v) return <p className="sub">Loading…</p>;
+    function seek(sec: number) {
+        const el = player.current;
+        if (!el) return;
+        el.currentTime = sec;
+        el.play().catch(() => {}); // autoplay can be refused; the frame still moves
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
 
     return (
-        <>
-            <p className="hint" style={{ marginBottom: 8 }}><Link href="/videos">← Videos</Link></p>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-                <h1 style={{ margin: 0 }}>{v.title || v.id}</h1>
-                <span className={`badge ${STATUS_COLORS[v.status] ?? "gray"}`}>{v.status}</span>
-            </div>
-
-            <div className="grid2">
-                <div className="card">
-                    <h2>Progress</h2>
-                    <ul className="steps">
-                        {STEPS.map(s => (
-                            <li key={s.key} className={stepState(s.key, v.status)}>
-                                <span className="dot" />
-                                {s.label}
-                            </li>
-                        ))}
-                    </ul>
-                    {v.status === "uploading" && <div className="hint">S3 starts the Lambda by itself; this page refreshes every few seconds.</div>}
-                    {v.status === "tagging" && <div className="hint">Tagging needs the consumer running (APP_MODE=consumer) on this environment.</div>}
-                    {v.error && <div className="error">{v.error}</div>}
-                    {error && <div className="error">{error}</div>}
-
-                    <dl className="kv" style={{ marginTop: 16 }}>
-                        <dt>Video id</dt><dd>{v.id}</dd>
-                        <dt>S3 key</dt><dd>{v.fileKey ?? "–"}</dd>
-                        <dt>Length</dt><dd>{v.durationSec ? `${Math.round(v.durationSec)} s` : "–"}</dd>
-                        <dt>Model</dt><dd>{v.model || "–"}</dd>
-                        <dt>Uploaded</dt><dd>{timeAgo(v.createdAt)}</dd>
-                        <dt>Last change</dt><dd>{timeAgo(v.updatedAt)}</dd>
-                        {v.timings && Object.entries(v.timings).map(([k, ms]) => (
-                            <span key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{k.endsWith("Ms") ? `${(ms / 1000).toFixed(1)} s` : ms}</dd></span>
-                        ))}
-                    </dl>
-                </div>
-
-                <div className="card">
-                    <h2>Video</h2>
-                    {v.playbackUrl ? <video src={v.playbackUrl} controls preload="metadata" /> : <p className="sub">No playable file yet.</p>}
+        <div className="page">
+            <Link href="/videos" className="crumb"><ArrowLeft size={15} /> All videos</Link>
+            <div className="page-head">
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                    <h1>{v ? v.title || "Untitled" : <Skeleton w={260} h={28} />}</h1>
+                    {v && <StatusBadge status={v.status} />}
                 </div>
             </div>
 
-            <div className="card">
-                <h2>Seen in the video ({v.seen.length})</h2>
-                {v.seen.length === 0 ? (
-                    <p className="sub" style={{ margin: 0 }}>{finished ? "Nothing was recognised." : "Shows up once tagging finishes."}</p>
-                ) : (
-                    <table>
-                        <thead>
-                            <tr><th>At</th><th>Brand</th><th>Product</th><th>Pack</th><th className="num">Confidence</th></tr>
-                        </thead>
-                        <tbody>
-                            {v.seen.map((s, i) => (
-                                <tr key={i}>
-                                    <td>{Math.floor(s.firstSec / 60)}:{String(Math.floor(s.firstSec % 60)).padStart(2, "0")}</td>
-                                    <td>{s.brand || "–"}</td>
-                                    <td>{s.name}</td>
-                                    <td>{s.packSize || "–"}</td>
-                                    <td className="num">{Math.round(s.confidence * 100)}%</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                )}
-            </div>
-
-            {v.status === "ready" && <StoreMatches videoId={v.id} />}
-        </>
+            {error && !v && <Alert>{error}</Alert>}
+            {!v && !error && <LoadingDetail />}
+            {v && (
+                <div className="grid-detail">
+                    <div style={{ position: "sticky", top: 24 }}>
+                        <div className="video-frame">
+                            {v.playbackUrl ? (
+                                <video ref={player} src={v.playbackUrl} controls playsInline preload="metadata" />
+                            ) : (
+                                <div className="placeholder"><Film size={34} />No playable file yet</div>
+                            )}
+                        </div>
+                    </div>
+                    <div className="stack">
+                        <Progress v={v} />
+                        <SeenList v={v} onSeek={seek} />
+                        {v.status === "ready" && <StoreMatches videoId={v.id} onSeek={seek} />}
+                        <Facts v={v} />
+                    </div>
+                </div>
+            )}
+        </div>
     );
 }
 
 export default function VideoPage() {
     return (
-        <Suspense fallback={<p className="sub">Loading…</p>}>
+        <Suspense fallback={<div className="page"><LoadingDetail /></div>}>
             <VideoDetail />
         </Suspense>
     );

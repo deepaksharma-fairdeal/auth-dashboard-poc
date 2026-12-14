@@ -19,13 +19,6 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const postJson = <T>(path: string, data: unknown) =>
     call<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
 
-export const STATUS_COLORS: Record<string, string> = {
-    uploading: "gray",
-    processing: "blue",
-    tagging: "blue",
-    ready: "green",
-    failed: "red",
-};
 
 export function timeAgo(iso?: string): string {
     if (!iso) return "";
