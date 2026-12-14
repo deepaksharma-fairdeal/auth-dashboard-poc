@@ -11,8 +11,8 @@ export async function POST(request: Request) {
         await setEnv(env);
         await apiMain(env, "/api/auth/admin/otp/send", {
             method: "POST",
-            // Numbers, as DMS sends them: api-main matches demo accounts and stores the code as numbers.
-            body: { contact: Number(contact), fingerprintId: await fingerprint() },
+            // A string: api-main checks config demoAccounts.includes(contact), and UAT lists the demo numbers as strings.
+            body: { contact: String(contact), fingerprintId: await fingerprint() },
             forwardedFor: request.headers.get("x-forwarded-for"),
         });
         return Response.json({ sent: true });
