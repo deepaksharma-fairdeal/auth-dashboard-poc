@@ -8,7 +8,8 @@ import { CAN_SWITCH_ENV, DEFAULT_ENV, ENV_LABELS, ENV_NAMES, type EnvName } from
 function LoginForm() {
     const router = useRouter();
     const params = useSearchParams();
-    const next = params.get("next") || "/videos";
+    const nextParam = params.get("next") ?? "";
+    const next = nextParam.startsWith("/") && !nextParam.startsWith("/login") ? nextParam : "/videos";
     const [env, setEnv] = useState<EnvName>(DEFAULT_ENV);
     const [contact, setContact] = useState("");
     const [otp, setOtp] = useState("");

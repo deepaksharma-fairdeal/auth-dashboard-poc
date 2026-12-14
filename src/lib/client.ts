@@ -7,7 +7,8 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
     const res = await fetch(path, init);
     const body = await res.json().catch(() => ({ error: `Server answered ${res.status}` }));
     if (!res.ok) {
-        if (body.relogin) {
+        // On the login page a 401 is a wrong code, not an expired session: show it instead of reloading.
+        if (body.relogin && !window.location.pathname.startsWith("/login")) {
             window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}&expired=1`;
         }
         throw new Error(body.error || `Error ${res.status}`);

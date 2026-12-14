@@ -2,7 +2,7 @@
  * POST { env, contact, otp } → api-main /api/auth/admin/otp/verify. Keeps the returned token in an httpOnly
  * cookie and only the user's name and phone: the response also carries the user's sessions and stored code.
  */
-import { apiMain, errorResponse } from "@/lib/api-main";
+import { apiMain, ApiError, errorResponse } from "@/lib/api-main";
 import { isEnvName } from "@/lib/envs";
 import { fingerprint, signIn } from "@/lib/session";
 
@@ -23,6 +23,10 @@ export async function POST(request: Request) {
         await signIn(env, data.token, { name, contact: data.user?.contact ?? String(contact) });
         return Response.json({ signedIn: true, name });
     } catch (e) {
+        // api-main answers a wrong or old code with a bare 401 "Not authorized".
+        if (e instanceof ApiError && e.status === 401) {
+            return Response.json({ error: "Wrong code. Use the latest code from WhatsApp or SMS." }, { status: 401 });
+        }
         return errorResponse(e);
     }
 }
