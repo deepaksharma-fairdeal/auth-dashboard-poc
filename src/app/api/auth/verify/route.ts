@@ -1,0 +1,28 @@
+/**
+ * POST { env, contact, otp } → api-main /api/auth/admin/otp/verify. Keeps the returned token in an httpOnly
+ * cookie and only the user's name and phone: the response also carries the user's sessions and stored code.
+ */
+import { apiMain, errorResponse } from "@/lib/api-main";
+import { isEnvName } from "@/lib/envs";
+import { fingerprint, signIn } from "@/lib/session";
+
+type VerifyData = { token: string; user: { firstName?: string; lastName?: string; contact?: string } };
+
+export async function POST(request: Request) {
+    try {
+        const { env, contact, otp } = await request.json();
+        if (!isEnvName(env)) return Response.json({ error: "Pick Local or UAT" }, { status: 400 });
+        if (!/^\d{4,6}$/.test(String(otp ?? ""))) return Response.json({ error: "Enter the code from WhatsApp or SMS" }, { status: 400 });
+        const data = await apiMain<VerifyData>(env, "/api/auth/admin/otp/verify", {
+            method: "POST",
+            body: { contact: String(contact), otp: String(otp), fingerprintId: await fingerprint() },
+            forwardedFor: request.headers.get("x-forwarded-for"),
+        });
+        if (!data?.token) return Response.json({ error: "api-main returned no token" }, { status: 502 });
+        const name = [data.user?.firstName, data.user?.lastName].filter(Boolean).join(" ") || String(contact);
+        await signIn(env, data.token, { name, contact: data.user?.contact ?? String(contact) });
+        return Response.json({ signedIn: true, name });
+    } catch (e) {
+        return errorResponse(e);
+    }
+}
