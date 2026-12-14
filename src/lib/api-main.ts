@@ -27,12 +27,10 @@ export const baseUrl = (env: EnvName): string => BASES[env];
 type Options = { method?: string; token?: string | null; body?: unknown; forwardedFor?: string | null };
 
 export async function apiMain<T>(env: EnvName, path: string, opts: Options = {}): Promise<T> {
-    const headers: Record<string, string> = {};
+    // The same app headers DMS sends on every call, signed in or not.
+    const headers: Record<string, string> = { app_name: "admin-web", app_version: "0.0.1" };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
-    if (opts.token) {
-        headers.Authorization = `Bearer ${opts.token}`;
-        headers.app_name = "admin-web";
-    }
+    if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
     // api-main rate-limits login per caller IP; pass the browser's, not this server's.
     if (opts.forwardedFor) headers["x-forwarded-for"] = opts.forwardedFor;
 
