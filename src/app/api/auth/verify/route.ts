@@ -15,7 +15,8 @@ export async function POST(request: Request) {
         if (!/^\d{4,6}$/.test(String(otp ?? ""))) return Response.json({ error: "Enter the code from WhatsApp or SMS" }, { status: 400 });
         const data = await apiMain<VerifyData>(env, "/api/auth/admin/otp/verify", {
             method: "POST",
-            body: { contact: String(contact), otp: String(otp), fingerprintId: await fingerprint() },
+            // Numbers, as DMS sends them: api-main compares the stored code with `!==`, and it is stored as a number.
+            body: { contact: Number(contact), otp: Number(otp), fingerprintId: await fingerprint() },
             forwardedFor: request.headers.get("x-forwarded-for"),
         });
         if (!data?.token) return Response.json({ error: "api-main returned no token" }, { status: 502 });
