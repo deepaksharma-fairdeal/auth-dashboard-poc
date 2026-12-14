@@ -6,7 +6,7 @@ import { fingerprint, setEnv } from "@/lib/session";
 export async function POST(request: Request) {
     try {
         const { env, contact } = await request.json();
-        if (!isEnvName(env)) return Response.json({ error: "Pick Local or UAT" }, { status: 400 });
+        if (!isEnvName(env)) return Response.json({ error: "That environment is not available here" }, { status: 400 });
         if (!/^\d{10}$/.test(String(contact ?? ""))) return Response.json({ error: "Enter a 10-digit phone number" }, { status: 400 });
         await setEnv(env);
         await apiMain(env, "/api/auth/admin/otp/send", {

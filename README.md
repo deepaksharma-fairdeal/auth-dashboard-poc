@@ -11,16 +11,38 @@ A small Next.js dashboard for the agentic POC app, signed in with the **same DMS
 | `/videos/[id]` | Progress (S3 → Lambda → Bedrock → ready), the video, what was seen, and what a given warehouse sells from it | `GET /api/admin/agentic/videos/:id/detail`, `GET /api/app/agentic/videos/feed` |
 | `/splash` | Set the app splash (image / Lottie / default, per platform) and see what is live | `POST /api/admin/agentic/splash`, `GET /api/app/agentic/splash/campaigns` |
 
-## Run
+## Run locally
 
 ```bash
 npm install
-cp .env.example .env.local   # only if the api-main URLs differ
-npm run dev                  # http://localhost:3000
+cp .env.example .env.local   # only if the api-main URLs differ from the defaults
+npm run dev                  # http://localhost:3000, with the Local / UAT switch
 ```
 
-`API_MAIN_LOCAL` (default `http://localhost:3888`) and `API_MAIN_UAT` (default `https://uat.nodeapi.fairdeal.market`)
-pick which api-main each button talks to. Local and UAT have separate DMS users, so each keeps its own login.
+## Deploy on Vercel
+
+A deployed build talks to **UAT only**: the Local / UAT switch shows only under `npm run dev`, and "local" is refused
+server side too.
+
+1. Import the repo in Vercel (framework: Next.js, no build settings to change).
+2. Environment variable: `API_MAIN_UAT=https://uat.nodeapi.fairdeal.market` (also the default if unset).
+3. **Video uploads need a CORS rule on the S3 bucket.** Vercel caps a request body at 4.5 MB, so a deployed build
+   sends the video from the browser straight to S3 with the presigned URL. Ask DevOps to add this to
+   `fdm-video-commerce-beta` (put in the real Vercel domain):
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://<your-app>.vercel.app"],
+       "AllowedMethods": ["PUT"],
+       "AllowedHeaders": ["content-type"],
+       "MaxAgeSeconds": 3000
+     }
+   ]
+   ```
+
+   Without it, upload fails with "The video bucket needs a CORS rule …". Under `npm run dev` the upload goes through
+   the Next.js server instead, so localhost needs no CORS rule.
 
 ## How it works
 
@@ -30,8 +52,8 @@ pick which api-main each button talks to. Local and UAT have separate DMS users,
   Only the user's name and phone are kept from the login response.
 - `src/proxy.ts` sends anyone without a token for the selected environment to `/login`. An expired session
   (api-main 401 / `SESSION_EXPIRED`) sends the page back to `/login`.
-- Uploads go through `/api/videos/upload`, which asks api-main for a presigned PUT and sends the file to S3 from the
-  server (the video bucket has no CORS rule, so a browser can't PUT to it directly).
+- Uploads: api-main signs a PUT for `raw/<videoId>.<ext>`. Deployed, the browser PUTs to S3 directly
+  (`/api/videos/upload-url`, needs the CORS rule above); under `npm run dev` the file goes through `/api/videos/upload`.
 - A video stays `uploading` until the **consumer** (`APP_MODE=consumer` on that api-main) picks up the frames message.
 
 ## Needs, on the api-main side

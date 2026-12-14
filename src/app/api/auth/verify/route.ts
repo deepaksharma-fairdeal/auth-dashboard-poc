@@ -11,7 +11,7 @@ type VerifyData = { token: string; user: { firstName?: string; lastName?: string
 export async function POST(request: Request) {
     try {
         const { env, contact, otp } = await request.json();
-        if (!isEnvName(env)) return Response.json({ error: "Pick Local or UAT" }, { status: 400 });
+        if (!isEnvName(env)) return Response.json({ error: "That environment is not available here" }, { status: 400 });
         if (!/^\d{4,6}$/.test(String(otp ?? ""))) return Response.json({ error: "Enter the code from WhatsApp or SMS" }, { status: 400 });
         const data = await apiMain<VerifyData>(env, "/api/auth/admin/otp/verify", {
             method: "POST",

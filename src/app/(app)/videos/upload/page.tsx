@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { call } from "@/lib/client";
+import { uploadDirect } from "@/lib/direct-upload";
+import { DEV_MODE } from "@/lib/envs";
 
 const MAX_MB = 300;
 
@@ -14,6 +16,7 @@ export default function UploadPage() {
     const [over, setOver] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [progress, setProgress] = useState<number | null>(null);
 
     function pick(f?: File) {
         if (!f) return;
@@ -28,12 +31,20 @@ export default function UploadPage() {
         setBusy(true);
         setError("");
         try {
-            const q = new URLSearchParams({ fileName: file.name, ...(title.trim() ? { title: title.trim() } : {}) });
-            const { videoId } = await call<{ videoId: string }>(`/api/videos/upload?${q}`, { method: "POST", body: file });
+            let videoId: string;
+            if (DEV_MODE) {
+                // Local: through this server, since the bucket has no CORS rule for localhost.
+                const q = new URLSearchParams({ fileName: file.name, ...(title.trim() ? { title: title.trim() } : {}) });
+                videoId = (await call<{ videoId: string }>(`/api/videos/upload?${q}`, { method: "POST", body: file })).videoId;
+            } else {
+                // Deployed (Vercel caps a request body at 4.5 MB): straight from the browser to S3.
+                videoId = await uploadDirect(file, title.trim(), setProgress);
+            }
             router.push(`/videos/${videoId}`);
         } catch (e) {
             setError(e instanceof Error ? e.message : String(e));
             setBusy(false);
+            setProgress(null);
         }
     }
 
@@ -62,7 +73,7 @@ export default function UploadPage() {
                 <input id="title" type="text" maxLength={120} placeholder={file ? file.name.replace(/\.[^.]+$/, "") : "Defaults to the file name"} value={title} onChange={e => setTitle(e.target.value)} />
 
                 <button className="btn primary block" disabled={!file || busy} onClick={upload}>
-                    {busy ? "Uploading…" : "Upload"}
+                    {busy ? (progress === null ? "Uploading…" : `Uploading… ${progress}%`) : "Upload"}
                 </button>
                 {error && <div className="error">{error}</div>}
             </div>

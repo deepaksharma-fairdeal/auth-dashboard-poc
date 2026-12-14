@@ -4,11 +4,11 @@
  * API routes are left out so upload bodies aren't buffered by the proxy (10 MB limit).
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { isEnvName } from "./lib/envs";
+import { DEFAULT_ENV, isEnvName } from "./lib/envs";
 
 export function proxy(request: NextRequest) {
     const envCookie = request.cookies.get("aa_env")?.value;
-    const env = isEnvName(envCookie) ? envCookie : "local";
+    const env = isEnvName(envCookie) ? envCookie : DEFAULT_ENV;
     if (request.cookies.get(`aa_token_${env}`)) return NextResponse.next();
     const login = new URL("/login", request.url);
     login.searchParams.set("next", request.nextUrl.pathname);

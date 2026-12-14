@@ -3,13 +3,13 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { postJson } from "@/lib/client";
-import { ENV_LABELS, ENV_NAMES, type EnvName } from "@/lib/envs";
+import { CAN_SWITCH_ENV, DEFAULT_ENV, ENV_LABELS, ENV_NAMES, type EnvName } from "@/lib/envs";
 
 function LoginForm() {
     const router = useRouter();
     const params = useSearchParams();
     const next = params.get("next") || "/videos";
-    const [env, setEnv] = useState<EnvName>("local");
+    const [env, setEnv] = useState<EnvName>(DEFAULT_ENV);
     const [contact, setContact] = useState("");
     const [otp, setOtp] = useState("");
     const [step, setStep] = useState<"phone" | "otp">("phone");
@@ -48,8 +48,9 @@ function LoginForm() {
         <div className="login-wrap">
             <div className="card login-card">
                 <h1>Agentic admin</h1>
-                <p className="sub">Sign in with your DMS phone number.</p>
+                <p className="sub">Sign in with your DMS phone number{CAN_SWITCH_ENV ? "" : ` (${ENV_LABELS[DEFAULT_ENV]})`}.</p>
 
+                {CAN_SWITCH_ENV && (<>
                 <label>Environment</label>
                 <div className="seg">
                     {ENV_NAMES.map(e => (
@@ -59,6 +60,7 @@ function LoginForm() {
                     ))}
                 </div>
                 <div className="hint">Local and UAT have separate DMS users and logins.</div>
+                </>)}
 
                 {step === "phone" ? (
                     <form onSubmit={send}>

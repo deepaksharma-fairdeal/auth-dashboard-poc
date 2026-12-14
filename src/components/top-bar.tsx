@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { postJson } from "@/lib/client";
-import { ENV_LABELS, ENV_NAMES, type EnvName } from "@/lib/envs";
+import { CAN_SWITCH_ENV, ENV_LABELS, ENV_NAMES, type EnvName } from "@/lib/envs";
 
 const LINKS = [
     { href: "/videos", label: "Videos", exact: true },
@@ -52,6 +52,8 @@ export default function TopBar({ env, userName }: { env: EnvName; userName: stri
                     ))}
                 </nav>
                 <span className="spacer" />
+                {!CAN_SWITCH_ENV && <span className={`env-badge ${env}`}>{ENV_LABELS[env]}</span>}
+                {CAN_SWITCH_ENV && (
                 <div className="seg" title="Which api-main this dashboard talks to">
                     {ENV_NAMES.map(e => (
                         <button key={e} className={e === env ? "on" : ""} onClick={() => switchEnv(e)} disabled={busy}>
@@ -59,6 +61,7 @@ export default function TopBar({ env, userName }: { env: EnvName; userName: stri
                         </button>
                     ))}
                 </div>
+                )}
                 {userName && <span className="who">{userName}</span>}
                 <button className="btn small" onClick={logout} disabled={busy}>
                     Log out

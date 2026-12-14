@@ -10,7 +10,7 @@
  */
 import "server-only";
 import { cookies } from "next/headers";
-import { isEnvName, type EnvName } from "./envs";
+import { DEFAULT_ENV, isEnvName, type EnvName } from "./envs";
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60;
 const cookieOptions = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
@@ -19,7 +19,7 @@ export type SessionUser = { name: string; contact: string };
 
 export async function currentEnv(): Promise<EnvName> {
     const value = (await cookies()).get("aa_env")?.value;
-    return isEnvName(value) ? value : "local";
+    return isEnvName(value) ? value : DEFAULT_ENV;
 }
 
 export async function setEnv(env: EnvName): Promise<void> {
