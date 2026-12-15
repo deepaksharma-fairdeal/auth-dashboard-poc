@@ -2,7 +2,7 @@
 
 import { Image as ImageIcon, LoaderCircle, RotateCcw, Save, Smartphone, Wand } from "lucide-react";
 import { useState } from "react";
-import SplashPreview from "@/components/splash-preview";
+import SplashPreview, { splashDefaults } from "@/components/splash-preview";
 import { useToast } from "@/components/toast";
 import { Alert, Empty, PageHead, Skeleton } from "@/components/ui";
 import { postJson, useApi } from "@/lib/client";
@@ -90,6 +90,8 @@ export default function SplashPage() {
 
     const set = <K extends keyof Form>(k: K, v: Form[K]) => setF(prev => ({ ...prev, [k]: v }));
     const needsFile = f.type !== "default";
+    // What api-main fills in for an empty colour, shown as the placeholder so the editor knows what they get.
+    const defaults = splashDefaults(f);
 
     async function save(e: React.FormEvent) {
         e.preventDefault();
@@ -161,8 +163,8 @@ export default function SplashPage() {
                             </label>
 
                             <div className="row">
-                                <ColorField label="Background" value={f.background} placeholder="#24073D" onChange={v => set("background", v)} />
-                                <ColorField label="Text colour" value={f.textColor} placeholder="#FFFFFF" onChange={v => set("textColor", v)} />
+                                <ColorField label="Background" value={f.background} placeholder={defaults.background} onChange={v => set("background", v)} />
+                                <ColorField label="Text colour" value={f.textColor} placeholder={defaults.textColor} onChange={v => set("textColor", v)} />
                             </div>
 
                             <div className="row">
@@ -194,7 +196,7 @@ export default function SplashPage() {
                     <div className="card">
                         <div className="card-head">
                             <h2>Preview</h2>
-                            <span className="sub">approximate</span>
+                            <span className="sub">as the app draws it</span>
                         </div>
                         <SplashPreview {...f} />
                     </div>

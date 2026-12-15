@@ -364,15 +364,23 @@ h2 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
 .product .foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; font-size: 12px; color: var(--muted); }
 
 /* ---------- splash ---------- */
-.phone { width: 220px; margin: 0 auto; padding: 10px; border-radius: 42px; background: #0d1222; box-shadow: var(--shadow-md), inset 0 0 0 2px #2a3150; }
-.phone-screen { position: relative; aspect-ratio: 9 / 19.5; border-radius: 33px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; transition: background 0.4s; }
-.phone-screen::before { content: ""; position: absolute; top: 10px; left: 50%; width: 76px; height: 22px; transform: translateX(-50%); border-radius: 20px; background: #000; z-index: 2; }
-.phone-screen img.full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: fadeIn 0.4s both; }
-.phone-screen img.center { width: 58%; aspect-ratio: 1; object-fit: contain; animation: scaleIn 0.4s both; }
-.phone-screen .lottie { width: 54%; aspect-ratio: 1; border-radius: 24px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.14); animation: float 4s ease-in-out infinite; }
-.phone-screen .lottie.full { position: absolute; inset: 40px 16px; width: auto; aspect-ratio: auto; }
-.phone-screen .title { font-weight: 700; font-size: 17px; text-align: center; padding: 0 16px; position: relative; z-index: 1; animation: fadeUp 0.4s both; }
-.phone-screen .builtin { color: #fff; display: flex; flex-direction: column; align-items: center; gap: 10px; font-weight: 700; }
+/* The phone is 411 x 914 dp (a common Android size); --dp is one dp at this size, so the splash uses the app's
+   own numbers (SplashOverlay.kt): 240 dp slot, 28 sp title, 16 dp gaps. --slot and --anim are set per look. */
+.phone { width: 250px; margin: 0 auto; padding: 10px; border-radius: 44px; background: #0d1222; box-shadow: var(--shadow-md), inset 0 0 0 2px #2a3150; }
+.phone-screen { --dp: calc(100cqw / 411); container-type: inline-size; position: relative; aspect-ratio: 411 / 914; border-radius: 34px; overflow: hidden; transition: background 0.4s; }
+.phone-screen::before { content: ""; position: absolute; top: calc(14 * var(--dp)); left: 50%; width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); transform: translateX(-50%); border-radius: 50%; background: #000; z-index: 3; }
+.phone-screen .ps-fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.phone-screen .ps-anim { position: absolute; left: 50%; top: 50%; width: calc(var(--anim) * var(--dp)); height: calc(var(--anim) * var(--dp)); transform: translate(-50%, -50%); }
+.phone-screen .ps-column { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.phone-screen .ps-slot { width: calc(var(--slot) * var(--dp)); height: calc(var(--slot) * var(--dp)); flex: none; }
+.phone-screen .ps-slot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.phone-screen .ps-title { font: 700 calc(28 * var(--dp)) / 1.2 Roboto, system-ui, sans-serif; text-align: center; margin-top: calc(16 * var(--dp)); max-width: 100%; overflow-wrap: anywhere; position: relative; z-index: 1; }
+.phone-screen .ps-spacer { visibility: hidden; margin: 0 0 calc(16 * var(--dp)); }
+.phone-screen .ps-msg { position: absolute; left: 8%; right: 8%; bottom: 7%; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(13, 18, 34, 0.78); color: #fff; font-size: 11.5px; font-weight: 600; text-align: center; line-height: 1.35; }
+.phone-screen .ps-msg.error { background: rgba(176, 32, 32, 0.92); }
+.phone-screen .ps-msg svg { flex: none; }
+.ps-foot { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; color: var(--muted); font-size: 12px; }
+.ps-foot .link-btn { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 .campaign { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: #fff; }
 .campaign + .campaign { margin-top: 10px; }
 .campaign .sw { width: 46px; height: 46px; border-radius: 12px; flex: none; display: grid; place-items: center; color: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
